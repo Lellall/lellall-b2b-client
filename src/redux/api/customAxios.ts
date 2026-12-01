@@ -36,6 +36,7 @@ const endpointsRequiringToken = [
   "^restaurants/branches/[a-fA-F0-9-]+$",
   "restaurants/branches",
   "^/supply-request/[a-fA-F0-9-]+$",
+  "^/gpt-supply-requests", // AI supply requests: the server needs a login here (each call costs OpenAI credits)
   "^/request/[a-fA-F0-9-]+$",
   "^/products/[a-fA-F0-9-]+$",
   "users",
