@@ -20,6 +20,8 @@ import { toast } from 'react-toastify';
 import Orders from '../../menu/order';
 import MenuItemForm from '../../menu/components/add-items';
 import { CreateMenuForm } from '../../menu/components/create-menu';
+import { MenuImportDialog } from '../../menu/components/menu-import-dialog';
+import { ImportButton } from '../../menu/components/import-button';
 import { useCurrency } from "@/contexts/CurrencyContext";
 
 
@@ -28,6 +30,7 @@ const Kitchen = () => {
   const { canCreate, canUpdate, canDelete } = usePermissions();
   const [counters, setCounters] = useState({});
   const [menuModal, setMenuModal] = useState(false);
+  const [importModal, setImportModal] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [itemToEdit, setItemToEdit] = useState(undefined);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -209,6 +212,7 @@ const Kitchen = () => {
                 <Add size="20" className="mr-2" />
                 Add New Item
               </StyledButton>
+              {canCreate && <ImportButton onClick={() => setImportModal(true)} className="w-[200px]" />}
             </div>
           </div>
         </div>
@@ -217,6 +221,8 @@ const Kitchen = () => {
           <div className="w-full">
             <div className="flex justify-between">
               <div className="text-xl">Menus</div>
+              <div className="flex items-center gap-3">
+              {canCreate && <ImportButton onClick={() => setImportModal(true)} />}
               <StyledButton
                 onClick={() => setMenuModal(true)}
                 style={{ padding: '21px 15px', fontWeight: 300 }}
@@ -227,6 +233,7 @@ const Kitchen = () => {
               >
                 <Setting2 size="32" color="#fff" /> Add New Menu
               </StyledButton>
+              </div>
             </div>
             <div className="flex justify-between mt-5">
               <div className="w-full flex gap-2 flex-wrap">
@@ -288,7 +295,8 @@ const Kitchen = () => {
               <div className="flex flex-wrap gap-4 my-2">
                 <div className="flex justify-between w-full">
                   <div className="text-xl">Items</div>
-                  <div className="flex justify-between">
+                  <div className="flex items-center gap-3">
+                    {canCreate && <ImportButton onClick={() => setImportModal(true)} label="Import items" />}
                     <StyledButton
                       onClick={() => setModalOpen(true)}
                       style={{ padding: '21px 15px', fontWeight: 300 }}
@@ -404,6 +412,9 @@ const Kitchen = () => {
         </div>
       )}
 
+      <Modal variant="wizard" width="900px" isOpen={importModal} onClose={() => setImportModal(false)}>
+        <MenuImportDialog subdomain={subdomain} onClose={() => setImportModal(false)} />
+      </Modal>
       <Modal isOpen={menuModal} onClose={() => setMenuModal(false)}>
         <CreateMenuForm setMenuModal={setMenuModal} subdomain={subdomain} onSuccess={() => setMenuModal(false)} />
       </Modal>

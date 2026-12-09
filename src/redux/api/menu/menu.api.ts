@@ -50,6 +50,60 @@ type PrepareMenuItemResponse = {
     consumedInventory: any[];
 };
 
+
+export type MenuImportRow = {
+    row: number;
+    kind: "ITEM" | "MENU";
+    /** The menu name as typed in the file. `menu` is what it will be saved under (after any correction). */
+    typedMenu: string;
+    menu: string;
+    name: string;
+    description: string;
+    price: number | null;
+    priceText: string;
+    tags: string[];
+    status: "NEW" | "EXISTS" | "ERROR";
+    newMenu: boolean;
+    suggestion: string | null;
+    errors: string[];
+    warnings: string[];
+};
+
+export type MenuImportSummary = {
+    rows: number;
+    newItems: number;
+    existingItems: number;
+    newMenus: number;
+    menus: number;
+    errors: number;
+    warnings: number;
+    possibleTypos: number;
+};
+
+export type MenuImportPreview = {
+    fileName?: string | null;
+    existingMenus: string[];
+    summary: MenuImportSummary;
+    rows: MenuImportRow[];
+};
+
+export type MenuImportPayloadRow = {
+    kind: "ITEM" | "MENU";
+    menu: string;
+    name?: string;
+    description?: string;
+    price?: number | null;
+    tags?: string[];
+};
+
+export type MenuImportResult = {
+    message: string;
+    createdMenus: number;
+    createdItems: number;
+    updatedItems: number;
+    skippedItems: number;
+};
+
 export const menuApi = baseApi.injectEndpoints({
     endpoints: (builder) => ({
         // Queries
@@ -176,10 +230,40 @@ export const menuApi = baseApi.injectEndpoints({
             }),
             invalidatesTags: ["MENU"],
         }),
+
+        // Spreadsheet import of menus and menu items: download the template, preview the file (saves nothing), then save
+        downloadMenuImportTemplate: builder.query<Blob, string>({
+            query: (subdomain) => ({ url: `/menus/${subdomain}/import/template`, method: "GET", responseType: "blob" }),
+        }),
+        previewMenuImport: builder.mutation<MenuImportPreview, { subdomain: string; file: File }>({
+            query: ({ subdomain, file }) => {
+                const body = new FormData();
+                body.append("file", file);
+                return { url: `/menus/${subdomain}/import/preview`, method: "POST", body, formData: true };
+            },
+        }),
+        // Re-check the rows after the person corrected a menu name (saves nothing)
+        checkMenuImport: builder.mutation<
+            MenuImportPreview,
+            { subdomain: string; rows: MenuImportPayloadRow[]; menuMap: Record<string, string> }
+        >({
+            query: ({ subdomain, rows, menuMap }) => ({ url: `/menus/${subdomain}/import/check`, method: "POST", body: { rows, menuMap } }),
+        }),
+        commitMenuImport: builder.mutation<
+            MenuImportResult,
+            { subdomain: string; rows: MenuImportPayloadRow[]; menuMap: Record<string, string>; onExisting: "skip" | "update" }
+        >({
+            query: ({ subdomain, rows, menuMap, onExisting }) => ({ url: `/menus/${subdomain}/import/commit`, method: "POST", body: { rows, menuMap, onExisting } }),
+            invalidatesTags: ["MENU"],
+        }),
     }),
 });
 
 export const {
+    useLazyDownloadMenuImportTemplateQuery,
+    usePreviewMenuImportMutation,
+    useCheckMenuImportMutation,
+    useCommitMenuImportMutation,
     useGetMenusQuery,
     useGetMenuItemsQuery,
     useGetAllMenuItemsQuery,
