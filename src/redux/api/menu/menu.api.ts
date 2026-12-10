@@ -78,13 +78,38 @@ export type MenuImportSummary = {
     errors: number;
     warnings: number;
     possibleTypos: number;
+    ingredients: number;
+    ingredientProblems: number;
+    itemsWithIngredients: number;
+    recipesToReplace: number;
 };
+
+export type MenuImportIngredient = {
+    row: number;
+    typedMenu: string;
+    menu: string;
+    item: string;
+    ingredient: string;
+    quantity: number | null;
+    quantityText: string;
+    status: "OK" | "ERROR";
+    inventoryId: string | null;
+    unit: string | null;
+    target: "NEW_ITEM" | "EXISTING_ITEM" | null;
+    replacesRecipe: boolean;
+    suggestion: string | null;
+    errors: string[];
+    warnings: string[];
+};
+
+export type MenuImportIngredientPayload = { menu: string; item: string; ingredient: string; quantity: number | null };
 
 export type MenuImportPreview = {
     fileName?: string | null;
     existingMenus: string[];
     summary: MenuImportSummary;
     rows: MenuImportRow[];
+    ingredients: MenuImportIngredient[];
 };
 
 export type MenuImportPayloadRow = {
@@ -102,6 +127,9 @@ export type MenuImportResult = {
     createdItems: number;
     updatedItems: number;
     skippedItems: number;
+    ingredientsLinked: number;
+    recipesReplaced: number;
+    recipesSkipped: number;
 };
 
 export const menuApi = baseApi.injectEndpoints({
@@ -245,15 +273,15 @@ export const menuApi = baseApi.injectEndpoints({
         // Re-check the rows after the person corrected a menu name (saves nothing)
         checkMenuImport: builder.mutation<
             MenuImportPreview,
-            { subdomain: string; rows: MenuImportPayloadRow[]; menuMap: Record<string, string> }
+            { subdomain: string; rows: MenuImportPayloadRow[]; ingredients: MenuImportIngredientPayload[]; menuMap: Record<string, string> }
         >({
-            query: ({ subdomain, rows, menuMap }) => ({ url: `/menus/${subdomain}/import/check`, method: "POST", body: { rows, menuMap } }),
+            query: ({ subdomain, rows, ingredients, menuMap }) => ({ url: `/menus/${subdomain}/import/check`, method: "POST", body: { rows, ingredients, menuMap } }),
         }),
         commitMenuImport: builder.mutation<
             MenuImportResult,
-            { subdomain: string; rows: MenuImportPayloadRow[]; menuMap: Record<string, string>; onExisting: "skip" | "update" }
+            { subdomain: string; rows: MenuImportPayloadRow[]; ingredients: MenuImportIngredientPayload[]; menuMap: Record<string, string>; onExisting: "skip" | "update" }
         >({
-            query: ({ subdomain, rows, menuMap, onExisting }) => ({ url: `/menus/${subdomain}/import/commit`, method: "POST", body: { rows, menuMap, onExisting } }),
+            query: ({ subdomain, rows, ingredients, menuMap, onExisting }) => ({ url: `/menus/${subdomain}/import/commit`, method: "POST", body: { rows, ingredients, menuMap, onExisting } }),
             invalidatesTags: ["MENU"],
         }),
     }),

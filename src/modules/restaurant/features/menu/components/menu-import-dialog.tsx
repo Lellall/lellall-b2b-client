@@ -3,6 +3,7 @@ import { toast } from 'react-toastify';
 import {
   AlertTriangle,
   ArrowLeft,
+  Carrot,
   CheckCircle2,
   Download,
   FileSpreadsheet,
@@ -14,6 +15,8 @@ import {
 } from 'lucide-react';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import {
+  MenuImportIngredient,
+  MenuImportIngredientPayload,
   MenuImportPayloadRow,
   MenuImportPreview,
   MenuImportResult,
@@ -34,6 +37,8 @@ const NEW_MENU = '__new__';
 // What goes back to the server: the menu name as typed in the file, plus any correction the person chose
 const toPayload = (rows: MenuImportRow[]): MenuImportPayloadRow[] =>
   rows.map((r) => ({ kind: r.kind, menu: r.typedMenu, name: r.name, description: r.description, price: r.price, tags: r.tags }));
+const toIngredientPayload = (rows: MenuImportIngredient[]): MenuImportIngredientPayload[] =>
+  rows.map((r) => ({ menu: r.typedMenu, item: r.item, ingredient: r.ingredient, quantity: r.quantity }));
 
 const Steps: React.FC<{ step: 1 | 2 | 3 }> = ({ step }) => (
   <ol className="flex items-center gap-2 text-sm" aria-label="Progress">
@@ -152,7 +157,10 @@ export const MenuImportDialog: React.FC<Props> = ({ subdomain, onClose }) => {
   const willCreateItems = saveable.filter((r) => r.kind === 'ITEM' && r.status === 'NEW').length;
   const willCreateMenus = saveable.filter((r) => r.kind === 'MENU' && r.status === 'NEW').length;
   const willUpdate = onExisting === 'update' ? saveable.filter((r) => r.kind === 'ITEM' && r.status === 'EXISTS').length : 0;
-  const nothingToSave = willCreateItems + willCreateMenus + willUpdate === 0;
+  const okIngredients = useMemo(() => (preview?.ingredients ?? []).filter((i) => i.status === 'OK'), [preview]);
+  const willLink = okIngredients.filter((i) => !(i.replacesRecipe && onExisting === 'skip')).length;
+  const nothingToSave = willCreateItems + willCreateMenus + willUpdate + willLink === 0;
+  const ingredientsShown = (preview?.ingredients ?? []).filter((i) => (onlyProblems ? i.status === 'ERROR' : true));
   const shown = (preview?.rows ?? []).filter((r) => (onlyProblems ? r.status === 'ERROR' : true));
 
   // Menu names in the file that are not menus yet. The person can point each one at a real menu.
@@ -207,7 +215,7 @@ export const MenuImportDialog: React.FC<Props> = ({ subdomain, onClose }) => {
     if (choice === NEW_MENU) delete next[typed];
     else next[typed] = choice;
     try {
-      const rechecked = await checkImport({ subdomain, rows: toPayload(preview.rows), menuMap: next }).unwrap();
+      const rechecked = await checkImport({ subdomain, rows: toPayload(preview.rows), ingredients: toIngredientPayload(preview.ingredients ?? []), menuMap: next }).unwrap();
       setMenuMap(next);
       setPreview({ ...rechecked, fileName: preview.fileName });
     } catch (error: any) {
@@ -218,7 +226,7 @@ export const MenuImportDialog: React.FC<Props> = ({ subdomain, onClose }) => {
   const handleSave = async () => {
     if (!preview) return;
     try {
-      const out = await commitImport({ subdomain, onExisting, menuMap, rows: toPayload(saveable) }).unwrap();
+      const out = await commitImport({ subdomain, onExisting, menuMap, rows: toPayload(saveable), ingredients: toIngredientPayload(okIngredients) }).unwrap();
       setResult(out);
     } catch (error: any) {
       toast.error(errorText(error, 'Nothing was saved. Please try again.'));
@@ -243,12 +251,17 @@ export const MenuImportDialog: React.FC<Props> = ({ subdomain, onClose }) => {
           </span>
           <p className="text-lg font-medium text-gray-900">Your menu is updated</p>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatCard icon={<FolderPlus size={20} />} label="New menus" value={result.createdMenus} tone="green" />
           <StatCard icon={<PackagePlus size={20} />} label="New items" value={result.createdItems} tone="green" />
+          <StatCard icon={<Carrot size={20} />} label="Ingredients linked" value={result.ingredientsLinked} tone="green" />
           <StatCard icon={<Layers size={20} />} label={result.updatedItems ? 'Items updated' : 'Left as they were'} value={result.updatedItems || result.skippedItems} tone="gray" />
         </div>
-        <p className="text-center text-sm text-gray-500">Ingredients (recipes) are not part of this import, so these items have none yet.</p>
+        {result.recipesSkipped > 0 && (
+          <p className="text-center text-sm text-amber-700">
+            {result.recipesSkipped} item(s) already had ingredients, so theirs were left as they were. Choose "update" next time to replace them.
+          </p>
+        )}
         <div className="flex justify-center gap-3">
           <GhostButton onClick={startOver}>Import another file</GhostButton>
           <PrimaryButton onClick={onClose} className="min-w-[120px]">Done</PrimaryButton>
@@ -278,6 +291,7 @@ export const MenuImportDialog: React.FC<Props> = ({ subdomain, onClose }) => {
               <li>• It already lists <b>your menus</b>.</li>
               <li>• Pick each item's menu from the <b>dropdown</b>, so the spelling is exact.</li>
               <li>• New menu? Type its name on the <b>Menus</b> sheet.</li>
+              <li>• Ingredients (optional): fill in <b>Menu items</b> first. On the <b>Ingredients</b> sheet, pick the item and the ingredient from the dropdowns, then the quantity one portion uses (the unit fills in).</li>
               <li>• <b>Price is required.</b> We never guess one.</li>
             </ul>
             <button
@@ -355,14 +369,17 @@ export const MenuImportDialog: React.FC<Props> = ({ subdomain, onClose }) => {
   // ── Step 2: review ──
   const s = preview.summary;
   return (
-    <div className="space-y-5 p-6">
-      <Header step={2} title="Check your import" subtitle={`${preview.fileName ?? 'Your file'} · nothing is saved until you press Import.`} />
+    <div className="flex max-h-[calc(100vh-7rem)] flex-col">
+      <div className="shrink-0 px-2 pt-2">
+        <Header step={2} title="Check your import" subtitle={`${preview.fileName ?? 'Your file'} · nothing is saved until you press Import.`} />
+      </div>
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-2 py-5">
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard icon={<PackagePlus size={20} />} label="New items" value={s.newItems} tone="green" />
         <StatCard icon={<FolderPlus size={20} />} label="New menus" value={s.newMenus} tone="gray" />
         <StatCard icon={<Layers size={20} />} label="Already there" value={s.existingItems} tone="amber" />
-        <StatCard icon={<AlertTriangle size={20} />} label="Problems" value={s.errors} tone={s.errors ? 'red' : 'gray'} />
+        <StatCard icon={<AlertTriangle size={20} />} label="Problems" value={s.errors + (s.ingredientProblems ?? 0)} tone={s.errors + (s.ingredientProblems ?? 0) ? 'red' : 'gray'} />
       </div>
 
       {unknownMenus.length > 0 && (
@@ -400,22 +417,23 @@ export const MenuImportDialog: React.FC<Props> = ({ subdomain, onClose }) => {
         </div>
       )}
 
-      {s.existingItems > 0 && (
+      {(s.existingItems > 0 || (s.recipesToReplace ?? 0) > 0) && (
         <fieldset className="space-y-2 rounded-2xl border border-gray-100 p-4 text-sm text-gray-700">
           <legend className="px-1 font-medium">Items that already exist in the same menu</legend>
           <label className="flex cursor-pointer items-center gap-2"><input type="radio" checked={onExisting === 'skip'} onChange={() => setOnExisting('skip')} /> Leave them as they are</label>
-          <label className="flex cursor-pointer items-center gap-2"><input type="radio" checked={onExisting === 'update'} onChange={() => setOnExisting('update')} /> Update their price, description and tags from the file</label>
+          <label className="flex cursor-pointer items-center gap-2"><input type="radio" checked={onExisting === 'update'} onChange={() => setOnExisting('update')} /> Update them from the file (price, description, tags{(s.recipesToReplace ?? 0) > 0 ? ' and ingredients' : ''})</label>
         </fieldset>
       )}
 
-      {s.errors > 0 && (
+      {s.errors + (s.ingredientProblems ?? 0) > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
-          <span>{s.errors} row(s) have a problem and will be left out. Fix them in your file and upload again, or import the rest now.</span>
+          <span>{s.errors + (s.ingredientProblems ?? 0)} row(s) have a problem and will be left out. Fix them in your file and upload again, or import the rest now.</span>
           <label className="flex cursor-pointer items-center gap-2 whitespace-nowrap"><input type="checkbox" checked={onlyProblems} onChange={(e) => setOnlyProblems(e.target.checked)} /> Show problems only</label>
         </div>
       )}
 
-      <div className="max-h-72 overflow-auto rounded-2xl border border-gray-100">
+      {preview.rows.length > 0 && <p className="text-sm font-medium text-gray-900">Menus and items</p>}
+      {preview.rows.length > 0 && <div className="overflow-x-auto rounded-2xl border border-gray-100">
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
             <tr>
@@ -451,9 +469,60 @@ export const MenuImportDialog: React.FC<Props> = ({ subdomain, onClose }) => {
             ))}
           </tbody>
         </table>
-      </div>
+      </div>}
 
-      <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-4">
+      {(preview.ingredients?.length ?? 0) > 0 && (
+        <>
+          <p className="text-sm font-medium text-gray-900">
+            Ingredients <span className="font-normal text-gray-500">· {s.ingredients} for {s.itemsWithIngredients} item(s), deducted from stock each time one is sold</span>
+          </p>
+          <div className="overflow-x-auto rounded-2xl border border-gray-100">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+                <tr>
+                  <th className="px-3 py-2.5 font-medium">Row</th>
+                  <th className="px-3 py-2.5 font-medium">Item</th>
+                  <th className="px-3 py-2.5 font-medium">Ingredient</th>
+                  <th className="px-3 py-2.5 font-medium">Per portion</th>
+                  <th className="px-3 py-2.5 font-medium">Result</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {ingredientsShown.map((i) => (
+                  <tr key={`ing-${i.row}`} className={`align-top ${i.status === 'ERROR' ? 'bg-red-50/40' : ''}`}>
+                    <td className="px-3 py-2.5 text-gray-400">{i.row}</td>
+                    <td className="px-3 py-2.5">
+                      {i.item || '—'}
+                      <div className="text-xs text-gray-400">{i.menu}</div>
+                    </td>
+                    <td className="px-3 py-2.5">{i.ingredient || '—'}</td>
+                    <td className="px-3 py-2.5 tabular-nums">
+                      {i.quantity === null ? <span className="text-red-600">{i.quantityText || '—'}</span> : `${i.quantity} ${i.unit ?? ''}`}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {i.status === 'ERROR' ? (
+                        <span className="whitespace-nowrap rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-600/20">Problem</span>
+                      ) : i.replacesRecipe && onExisting === 'skip' ? (
+                        <span className="whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20">Will be left out</span>
+                      ) : (
+                        <span className="whitespace-nowrap rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
+                          {i.target === 'NEW_ITEM' ? 'For new item' : i.replacesRecipe ? 'Replaces ingredients' : 'Added to item'}
+                        </span>
+                      )}
+                      {[...i.errors, ...i.warnings].map((m) => (
+                        <div key={m} className={`mt-1 text-xs ${i.errors.includes(m) ? 'text-red-600' : 'text-amber-600'}`}>{m}</div>
+                      ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      </div>
+      <div className="shrink-0 flex items-center justify-between gap-3 border-t border-gray-100 bg-white px-2 pt-4 pb-1">
         <GhostButton onClick={() => setPreview(null)}>
           <ArrowLeft size={16} aria-hidden="true" /> Choose another file
         </GhostButton>
@@ -465,7 +534,11 @@ export const MenuImportDialog: React.FC<Props> = ({ subdomain, onClose }) => {
           ) : nothingToSave ? (
             'Nothing to import'
           ) : (
-            `Import ${willCreateItems + willUpdate} item(s)${willCreateMenus ? ` + ${willCreateMenus} menu(s)` : ''}`
+            [
+              willCreateItems + willUpdate ? `${willCreateItems + willUpdate} item(s)` : '',
+              willCreateMenus ? `${willCreateMenus} menu(s)` : '',
+              willLink ? `${willLink} ingredient(s)` : '',
+            ].filter(Boolean).join(' + ').replace(/^/, 'Import ')
           )}
         </PrimaryButton>
       </div>
