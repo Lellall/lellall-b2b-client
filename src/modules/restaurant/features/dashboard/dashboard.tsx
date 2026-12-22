@@ -1,3 +1,4 @@
+import { useMinimumLoading, PAGE_LOADER_HOLD_MS } from '@/hooks/use-minimum-loading';
 import styled from 'styled-components';
 import PieChartCard from '@/components/ui/pie-chart-card';
 import SalesBreakdownCard from '@/components/ui/sales-breakdown';
@@ -127,6 +128,7 @@ const salesTableColumns = [
 ];
 
 const Dashboard = () => {
+  const holdLoader = useMinimumLoading(PAGE_LOADER_HOLD_MS.dashboard);
   const { subdomain, user } = useSelector(selectAuth);
   const { width } = useWindowSize();
   const navigate = useNavigate();
@@ -193,7 +195,7 @@ const Dashboard = () => {
     day: 'numeric',
   });
 
-  if (isAnyLoading) {
+  if (isAnyLoading || holdLoader) {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
         <ColorRing height="80" width="80" radius="9" color="#05431E" ariaLabel="three-dots-loading" visible={true} />
