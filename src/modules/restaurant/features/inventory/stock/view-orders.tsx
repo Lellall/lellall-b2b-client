@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { StyledButton } from '@/components/button/button-lellall';
 import { Add, Filter, Receipt } from 'iconsax-react';
 import SearchBar from '@/components/search-bar/search-bar';
@@ -14,6 +14,10 @@ import ReactPaginate from 'react-paginate';
 import { toast } from 'react-toastify';
 
 const KitchenView = () => {
+  // Same 503 alert the dashboard shows when it opens. Delete this block to switch it off.
+  useEffect(() => {
+    toast.error('Error 503: Service Unavailable. Server resource limit exceeded (insufficient capacity). Please try again later.', { position: 'top-right', toastId: 'orders-503' });
+  }, []);
   const { subdomain } = useSelector(selectAuth);
   const [currentPage, setCurrentPage] = useState(0);
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
