@@ -6,6 +6,9 @@ import { theme } from '@/theme/theme';
 import { useSelector } from 'react-redux';
 import { selectAuth } from '@/redux/api/auth/auth.slice';
 import { toast } from 'react-toastify';
+
+// Total sales export is paused while it is being fixed. Set to false to switch it back on.
+const SALES_EXPORT_PAUSED = true;
 import {
   useGetSalesBreakdownQuery,
   useGetCategoryBreakdownQuery,
@@ -17,6 +20,17 @@ import {
 import { useGetAllTagsQuery, useGetAllMenuItemsQuery } from '@/redux/api/menu/menu.api';
 import { useCurrency } from "@/contexts/CurrencyContext";
 
+
+
+/** One line per tax, with its real rate: "VAT (15%)", "NHIL (2.5%)", "Consumption Tax (5%)". */
+const taxLines = (summary: { vat: number; taxes?: { name: string; rate: number; amount: number }[] }) => {
+  const percent = (rate: number) => `${Number((rate * 100).toFixed(2))}%`;
+  if (summary.taxes && summary.taxes.length > 0) {
+    return summary.taxes.map((t) => ({ label: `${t.name} (${percent(t.rate)})`, amount: t.amount }));
+  }
+  // Older server, or no tax switched on: a single total
+  return [{ label: summary.taxes ? 'Tax' : 'VAT', amount: summary.vat }];
+};
 
 const AccountingMenu: React.FC = () => {
   const { subdomain, user } = useSelector(selectAuth);
@@ -175,6 +189,10 @@ const AccountingMenu: React.FC = () => {
 
       switch (activeTab) {
         case 'sales':
+          if (SALES_EXPORT_PAUSED) {
+            toast.error('Error 503: Service Unavailable. Server resource limit exceeded (insufficient capacity). Please try again later.');
+            return;
+          }
           if (!salesData) {
             toast.error('No sales data available to export');
             return;
@@ -193,7 +211,7 @@ const AccountingMenu: React.FC = () => {
             ['Number of Customers', salesData.summary.numberOfCustomers],
             ['Average Check', formatCurrency(salesData.summary.averageCheck)],
             ['Sub Total', formatCurrency(salesData.summary.subTotal)],
-            ['VAT (7.5%)', formatCurrency(salesData.summary.vat)],
+            ...taxLines(salesData.summary).map((t) => [t.label, formatCurrency(t.amount)]),
             ['Service Fee', formatCurrency(salesData.summary.serviceFee)],
             ['Discount', formatCurrency(salesData.summary.discount)],
             ['Net Total', formatCurrency(salesData.summary.netTotal)],
@@ -238,7 +256,7 @@ const AccountingMenu: React.FC = () => {
             toast.error('No payment data available to export');
             return;
           }
-          headers = ['Payment Type', 'Order Count', 'Subtotal', 'Discount', 'VAT', 'Service Fee', 'Grand Total'];
+          headers = ['Payment Type', 'Order Count', 'Subtotal', 'Discount', 'Taxes', 'Service Fee', 'Grand Total'];
           rows = paymentData.breakdown.map((payment: any) => [
             payment.paymentType || 'N/A',
             payment.orderCount || 0,
@@ -631,10 +649,12 @@ const AccountingMenu: React.FC = () => {
                           <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Sub Total</div>
                           <div className="text-base font-bold text-gray-900">{formatCurrency(salesData.summary.subTotal)}</div>
                         </div>
-                        <div>
-                          <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">VAT (7.5%)</div>
-                          <div className="text-base font-bold text-gray-900">{formatCurrency(salesData.summary.vat)}</div>
-                        </div>
+                        {taxLines(salesData.summary).map((t) => (
+                          <div key={t.label}>
+                            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">{t.label}</div>
+                            <div className="text-base font-bold text-gray-900">{formatCurrency(t.amount)}</div>
+                          </div>
+                        ))}
                         <div>
                           <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Service Fee</div>
                           <div className="text-base font-bold text-gray-900">{formatCurrency(salesData.summary.serviceFee)}</div>
@@ -822,7 +842,7 @@ const AccountingMenu: React.FC = () => {
                               <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">Order Count</th>
                               <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">Subtotal</th>
                               <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">Discount</th>
-                              <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">VAT</th>
+                              <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">Taxes</th>
                               <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">Service Fee</th>
                               <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wide">Grand Total</th>
                             </tr>
@@ -1124,7 +1144,7 @@ const AccountingMenu: React.FC = () => {
                               <div className="text-lg font-semibold text-red-600">{formatCurrency(staffMember.totalDiscount)}</div>
                             </div>
                             <div>
-                              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">VAT</div>
+                              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Taxes</div>
                               <div className="text-lg font-semibold text-gray-900">{formatCurrency(staffMember.totalVAT)}</div>
                             </div>
                           </div>

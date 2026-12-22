@@ -38,6 +38,10 @@ export interface SalesSummary {
   subTotal: number;
   averageCheck: number;
   netSales: number;
+  /** Each tax on its own (VAT, NHIL, GetFund, Consumption Tax...). `vat` is all of them together. */
+  taxes?: { name: string; rate: number; amount: number }[];
+  /** true when the taxes were added on top of the menu price */
+  taxesAddedOnTop?: boolean;
 }
 
 export interface SalesBreakdownResponse {

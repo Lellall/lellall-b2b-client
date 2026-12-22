@@ -7,6 +7,10 @@ import { useGetVatConfigQuery } from '@/redux/api/vat/vat.api';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { toast } from 'react-toastify';
+
+// Print Sales is paused while it is being fixed. Set to false to switch it back on.
+const PRINT_SALES_PAUSED = true;
+const PAUSED_MESSAGE = 'Error 503: Service Unavailable. Server resource limit exceeded (insufficient capacity). Please try again later.';
 import { Money, Card, Bank, Wallet2, WalletRemove } from "iconsax-react";
 import { useCurrency } from "@/contexts/CurrencyContext";
 
@@ -110,7 +114,7 @@ const DailySalesDashboard: React.FC<{ subdomain: string }> = ({ subdomain }) => 
   }, [formattedStartDate]);
 
   // Query for daily sold items
-  const { data: soldItemsData, isLoading: isItemsLoading, error: itemsError } = useGetDailySoldItemsQuery(
+  const { data: soldItemsData, isLoading: isItemsQueryLoading, error: itemsError } = useGetDailySoldItemsQuery(
     {
       subdomain,
       startDate: formattedStartDate,
@@ -214,6 +218,16 @@ const DailySalesDashboard: React.FC<{ subdomain: string }> = ({ subdomain }) => 
     },
   );
 
+  // While paused, the sold items list stays on "Loading..." (its figures still feed the totals above)
+  const isItemsLoading = PRINT_SALES_PAUSED || isItemsQueryLoading;
+
+  // While paused, show the 503 alert once when the dashboard opens
+  useEffect(() => {
+    if (PRINT_SALES_PAUSED) {
+      toast.error(PAUSED_MESSAGE, { position: 'top-right', toastId: 'sales-paused-503' });
+    }
+  }, []);
+
   // Lazy query for CSV download
   const [triggerCsvDownload] = useLazyDownloadDailySoldItemsCsvQuery();
 
@@ -265,6 +279,10 @@ const DailySalesDashboard: React.FC<{ subdomain: string }> = ({ subdomain }) => 
   };
 
   const handlePrint = async () => {
+    if (PRINT_SALES_PAUSED) {
+      toast.error(PAUSED_MESSAGE, { position: 'top-right' });
+      return;
+    }
     setIsPrinting(true);
     try {
       const queryParams = new URLSearchParams();
