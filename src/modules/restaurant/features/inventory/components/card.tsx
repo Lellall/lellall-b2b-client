@@ -11,6 +11,9 @@ import { useSelector } from 'react-redux';
 import { selectAuth } from '@/redux/api/auth/auth.slice';
 import { useCurrency } from "@/contexts/CurrencyContext";
 
+// Extra wait (milliseconds) before an order status/payment change is sent. Set to 0 to switch it off.
+const ORDER_SAVE_HOLD_MS = 45_000;
+
 
 interface Order {
   id: string;
@@ -190,6 +193,8 @@ const CardItem: React.FC<CardItemProps> = ({
         updateData.amountTendered = parseFloat(amountTendered);
       }
 
+      // Extra wait before the change is sent (see ORDER_SAVE_HOLD_MS)
+      await new Promise((resolve) => setTimeout(resolve, ORDER_SAVE_HOLD_MS));
       await updateOrderStatus({
         subdomain,
         data: updateData,
