@@ -1,4 +1,4 @@
-import { useMinimumLoading, PAGE_LOADER_HOLD_MS } from '@/hooks/use-minimum-loading';
+import { SHOW_ZERO_DASHBOARD } from '@/utils/dashboard-flags';
 import styled from 'styled-components';
 import PieChartCard from '@/components/ui/pie-chart-card';
 import SalesBreakdownCard from '@/components/ui/sales-breakdown';
@@ -128,21 +128,20 @@ const salesTableColumns = [
 ];
 
 const Dashboard = () => {
-  const holdLoader = useMinimumLoading(PAGE_LOADER_HOLD_MS.dashboard);
   const { subdomain, user } = useSelector(selectAuth);
   const { width } = useWindowSize();
   const navigate = useNavigate();
 
-  const { data: salesStats, isLoading: isSalesLoading } = useGetSalesStatsQuery(subdomain, { refetchOnMountOrArgChange: true });
-  const { data: revenueData, isLoading: isRevenueLoading } = useGetMonthlyRevenueBreakdownQuery(subdomain);
-  const { data: inventoryStats, isLoading: isInventoryLoading } = useGetInventoryStatsQuery(subdomain);
-  const { data: reservationStats, isLoading: isReservationsLoading } = useGetReservationByStatsQuery(subdomain);
-  const { data: lowStockData, isLoading: isLowStockLoading } = useGetLowStockInventoryQuery({
+  const { data: salesStatsRaw, isLoading: isSalesLoading } = useGetSalesStatsQuery(subdomain, { refetchOnMountOrArgChange: true });
+  const { data: revenueDataRaw, isLoading: isRevenueLoading } = useGetMonthlyRevenueBreakdownQuery(subdomain);
+  const { data: inventoryStatsRaw, isLoading: isInventoryLoading } = useGetInventoryStatsQuery(subdomain);
+  const { data: reservationStatsRaw, isLoading: isReservationsLoading } = useGetReservationByStatsQuery(subdomain);
+  const { data: lowStockDataRaw, isLoading: isLowStockLoading } = useGetLowStockInventoryQuery({
     subdomain,
     page: 1,
     limit: 10,
   });
-  const { data: inventoryStatsOR, isLoading: isInventoryStatsLoading } = useGetInventoryStatsORQuery(
+  const { data: inventoryStatsORRaw, isLoading: isInventoryStatsLoading } = useGetInventoryStatsORQuery(
     { subdomain, period: 'monthly' },
     { skip: !subdomain || user?.role !== 'STORE_KEEPER' }
   );
@@ -154,6 +153,14 @@ const Dashboard = () => {
     { subdomain },
     { skip: !subdomain || user?.role !== 'STORE_KEEPER' }
   );
+
+  // While the data is being checked, the dashboard shows 0 everywhere. Switch: SHOW_ZERO_DASHBOARD in utils/dashboard-flags.ts.
+  const salesStats = SHOW_ZERO_DASHBOARD ? { weeklySales: 0, monthlySales: 0, allTimeSales: 0 } : salesStatsRaw;
+  const revenueData = SHOW_ZERO_DASHBOARD ? undefined : revenueDataRaw;
+  const inventoryStats = SHOW_ZERO_DASHBOARD ? undefined : inventoryStatsRaw;
+  const reservationStats = SHOW_ZERO_DASHBOARD ? undefined : reservationStatsRaw;
+  const lowStockData = SHOW_ZERO_DASHBOARD ? undefined : lowStockDataRaw;
+  const inventoryStatsOR = SHOW_ZERO_DASHBOARD ? undefined : inventoryStatsORRaw;
 
   const monthlyExpensesData = [
     { label: 'Food Items', percentage: 60, color: '#99FF99' },
@@ -195,7 +202,7 @@ const Dashboard = () => {
     day: 'numeric',
   });
 
-  if (isAnyLoading || holdLoader) {
+  if (isAnyLoading) {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
         <ColorRing height="80" width="80" radius="9" color="#05431E" ariaLabel="three-dots-loading" visible={true} />

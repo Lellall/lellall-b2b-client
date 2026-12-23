@@ -1,4 +1,3 @@
-import { useMinimumLoading, PAGE_LOADER_HOLD_MS } from '@/hooks/use-minimum-loading';
 import { useGetInventoryQuery, useGetInventoryStatsORQuery, useLazyDownloadInventoryExportQuery } from "@/redux/api/inventory/inventory.api";
 import { useSelector } from "react-redux";
 import { selectAuth } from "@/redux/api/auth/auth.slice";
@@ -146,7 +145,6 @@ interface InventoryItem {
 }
 
 const InventoryComponent = () => {
-  const holdLoader = useMinimumLoading(PAGE_LOADER_HOLD_MS.inventory);
   const { subdomain } = useSelector(selectAuth);
   const { formatCurrency } = useCurrency();
   const { canCreate, canUpdate } = usePermissions();
@@ -404,7 +402,7 @@ const InventoryComponent = () => {
     });
   }, [processedInventory, selectedItems]);
 
-  if (isLoading || holdLoader) {
+  if (isLoading) {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
         <ColorRing

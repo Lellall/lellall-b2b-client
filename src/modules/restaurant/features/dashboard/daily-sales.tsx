@@ -7,10 +7,8 @@ import { useGetVatConfigQuery } from '@/redux/api/vat/vat.api';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { toast } from 'react-toastify';
+import { SHOW_ZERO_DASHBOARD, PRINT_SALES_PAUSED } from '@/utils/dashboard-flags';
 
-// Print Sales is paused while it is being fixed. Set to false to switch it back on.
-const PRINT_SALES_PAUSED = true;
-const PAUSED_MESSAGE = 'Error 503: Service Unavailable. Server resource limit exceeded (insufficient capacity). Please try again later.';
 import { Money, Card, Bank, Wallet2, WalletRemove } from "iconsax-react";
 import { useCurrency } from "@/contexts/CurrencyContext";
 
@@ -114,7 +112,7 @@ const DailySalesDashboard: React.FC<{ subdomain: string }> = ({ subdomain }) => 
   }, [formattedStartDate]);
 
   // Query for daily sold items
-  const { data: soldItemsData, isLoading: isItemsQueryLoading, error: itemsError } = useGetDailySoldItemsQuery(
+  const { data: soldItemsDataRaw, isLoading: isItemsQueryLoading, error: itemsError } = useGetDailySoldItemsQuery(
     {
       subdomain,
       startDate: formattedStartDate,
@@ -135,7 +133,13 @@ const DailySalesDashboard: React.FC<{ subdomain: string }> = ({ subdomain }) => 
   );
 
 
-  const { data: paymentTypeData, isLoading: isPaymentTypeLoading, error: paymentTypeError } = useGetPaymentTypeSummaryQuery(
+  // While the data is being checked, sales show as 0 (switch: utils/dashboard-flags.ts)
+  const soldItemsData = SHOW_ZERO_DASHBOARD
+    ? ({ ...soldItemsDataRaw, items: [], totalItemsSold: 0, totalRevenue: '0', totalVatTax: '0', totalServiceFee: '0', totalDiscountAmount: '0' } as typeof soldItemsDataRaw)
+    : soldItemsDataRaw;
+  const isItemsLoading = isItemsQueryLoading;
+
+  const { data: paymentTypeDataRaw, isLoading: isPaymentTypeLoading, error: paymentTypeError } = useGetPaymentTypeSummaryQuery(
     {
       subdomain,
       startDate: formattedStartDate,
@@ -198,7 +202,7 @@ const DailySalesDashboard: React.FC<{ subdomain: string }> = ({ subdomain }) => 
   const grandTotalNum = rawRevenue + (vatEnabled ? rawVat : 0) + rawServiceFee;
   const grandTotal = formatCurrency(grandTotalNum);
   // Query for daily sales revenue
-  const { data: revenueData, isLoading: isRevenueLoading, error: revenueError } = useGetDailySalesRevenueQuery(
+  const { data: revenueDataRaw, isLoading: isRevenueLoading, error: revenueError } = useGetDailySalesRevenueQuery(
     {
       subdomain,
       startDate: formattedStartDate,
@@ -217,16 +221,6 @@ const DailySalesDashboard: React.FC<{ subdomain: string }> = ({ subdomain }) => 
         isNaN(new Date(formattedStartDate).getTime()),
     },
   );
-
-  // While paused, the sold items list stays on "Loading..." (its figures still feed the totals above)
-  const isItemsLoading = PRINT_SALES_PAUSED || isItemsQueryLoading;
-
-  // While paused, show the 503 alert once when the dashboard opens
-  useEffect(() => {
-    if (PRINT_SALES_PAUSED) {
-      toast.error(PAUSED_MESSAGE, { position: 'top-right', toastId: 'sales-paused-503' });
-    }
-  }, []);
 
   // Lazy query for CSV download
   const [triggerCsvDownload] = useLazyDownloadDailySoldItemsCsvQuery();
@@ -278,11 +272,11 @@ const DailySalesDashboard: React.FC<{ subdomain: string }> = ({ subdomain }) => 
     toast.success('Time range applied', { position: 'top-right' });
   };
 
+  const paymentTypeData = SHOW_ZERO_DASHBOARD ? undefined : paymentTypeDataRaw;
+  const revenueData = SHOW_ZERO_DASHBOARD ? undefined : revenueDataRaw;
+
   const handlePrint = async () => {
-    if (PRINT_SALES_PAUSED) {
-      toast.error(PAUSED_MESSAGE, { position: 'top-right' });
-      return;
-    }
+    if (PRINT_SALES_PAUSED) return;
     setIsPrinting(true);
     try {
       const queryParams = new URLSearchParams();
@@ -379,8 +373,8 @@ const DailySalesDashboard: React.FC<{ subdomain: string }> = ({ subdomain }) => 
         <div className="flex items-center gap-2 mb-4 no-print">
           <button
             onClick={handlePrint}
-            disabled={isPrinting}
-            className={`flex text-[10px] sm:text-xs text-[#05431E] hover:underline focus:outline-none ${isPrinting ? 'opacity-50 cursor-not-allowed' : ''}`}
+            disabled={isPrinting || PRINT_SALES_PAUSED}
+            className={`flex text-[10px] sm:text-xs text-[#05431E] hover:underline focus:outline-none ${isPrinting || PRINT_SALES_PAUSED ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
             <Btn size={14} className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1" /> {isPrinting ? 'Generating...' : 'Print Sales'}
           </button>

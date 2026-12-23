@@ -1,4 +1,3 @@
-import { useMinimumLoading, PAGE_LOADER_HOLD_MS } from '@/hooks/use-minimum-loading';
 import Modal from "@/components/modal/modal";
 import { Button } from "@/components/ui/button";
 import { Trash, Filter } from "iconsax-react";
@@ -23,7 +22,6 @@ import { toast } from "react-toastify";
 
 // Staff Component
 function Staff() {
-  const holdLoader = useMinimumLoading(PAGE_LOADER_HOLD_MS.staff);
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [recordsPerPage, setRecordsPerPage] = useState(10);
@@ -211,7 +209,7 @@ function Staff() {
     return staff.type || 'Office';
   };
 
-  if (isRestaurantLoading || isStaffLoading || holdLoader) {
+  if (isRestaurantLoading || isStaffLoading) {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
         <ColorRing
