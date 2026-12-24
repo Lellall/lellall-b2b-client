@@ -14,6 +14,13 @@ export const loungeBillingApi = baseApi.injectEndpoints({
         body: { loungeId, email },
       }),
     }),
+    renewLoungeBillingEarly: builder.mutation({
+      query: ({ loungeId, email }: { loungeId: string; email: string }) => ({
+        url: `/private-lounge/admin/billing/renew-early`,
+        method: 'POST',
+        body: { loungeId, email },
+      }),
+    }),
   }),
   overrideExisting: false,
 });
@@ -21,4 +28,5 @@ export const loungeBillingApi = baseApi.injectEndpoints({
 export const {
   useGetLoungeBillingStatusQuery,
   useSubscribeLoungeBillingMutation,
+  useRenewLoungeBillingEarlyMutation,
 } = loungeBillingApi;
