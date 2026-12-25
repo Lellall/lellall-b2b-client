@@ -8,7 +8,7 @@ import { selectAuth } from '@/redux/api/auth/auth.slice';
 import { toast } from 'react-toastify';
 
 // Total sales export is paused while it is being fixed. Set to false to switch it back on.
-const SALES_EXPORT_PAUSED = true;
+const SALES_EXPORT_PAUSED = false;
 import {
   useGetSalesBreakdownQuery,
   useGetCategoryBreakdownQuery,
