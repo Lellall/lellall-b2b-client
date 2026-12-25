@@ -1,3 +1,4 @@
+import { EMPLOYEE_TYPES, roleForEmployeeType } from './staff-types';
 import React, { useState, useRef, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { User, Briefcase, FileText, Lock, Calendar, Camera, Upload, Pencil } from 'lucide-react';
@@ -158,7 +159,7 @@ const EditStaff: React.FC = () => {
         profilePicture: null,
         profilePictureUrl: userData.profilePicture || null,
         employeeId: userData.employeeId || '',
-        employeeType: userData.role || userData.employeeType || '',
+        employeeType: userData.employeeType || userData.role || '',
         departmentId: userData.departmentId || '',
         workingDays: userData.workingDays || '',
         officeLocation: userData.officeLocation || '',
@@ -297,7 +298,10 @@ const EditStaff: React.FC = () => {
 
         // Professional Information
         if (formData.employeeId) formDataToSend.append('employeeId', formData.employeeId);
-        if (formData.employeeType) formDataToSend.append('role', formData.employeeType);
+        if (formData.employeeType) {
+          formDataToSend.append('role', roleForEmployeeType(formData.employeeType));
+          formDataToSend.append('employeeType', formData.employeeType);
+        }
         if (formData.workingDays) formDataToSend.append('workingDays', formData.workingDays);
         if (formData.officeLocation) formDataToSend.append('officeLocation', formData.officeLocation);
         if (formData.designation) formDataToSend.append('designation', formData.designation);
@@ -356,7 +360,10 @@ const EditStaff: React.FC = () => {
 
         // Professional Information
         if (formData.employeeId) updateData.employeeId = formData.employeeId;
-        if (formData.employeeType) updateData.role = formData.employeeType;
+        if (formData.employeeType) {
+          updateData.role = roleForEmployeeType(formData.employeeType);
+          updateData.employeeType = formData.employeeType;
+        }
         if (formData.workingDays) updateData.workingDays = formData.workingDays;
         if (formData.officeLocation) updateData.officeLocation = formData.officeLocation;
         if (formData.designation) updateData.designation = formData.designation;
@@ -756,14 +763,9 @@ const EditStaff: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#05431E] text-sm"
                 >
                   <option value="">Select</option>
-                  <option value="ADMIN">Admin</option>
-                  <option value="MANAGER">Manager</option>
-                  <option value="WAITER">Waiter</option>
-                  <option value="CHEF">Chef</option>
-                  <option value="CASHIER">Cashier</option>
-                  <option value="ACCOUNTANT">Accountant</option>
-                  <option value="STORE_KEEPER">Store Keeper</option>
-                  <option value="HUMAN_RESOURCE">Human Resource</option>
+                  {EMPLOYEE_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>{t.label}</option>
+                  ))}
                 </select>
               </div>
               <div>
